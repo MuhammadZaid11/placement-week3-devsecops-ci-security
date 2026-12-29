@@ -1,35 +1,74 @@
 
-# CI/CD Security Policy
+name: DevSecOps Security Pipeline
 
-## Security Scanning
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
-The pipeline performs:
+permissions:
+  contents: read
 
-- Static Application Security Testing using Semgrep.
-- Dependency vulnerability scanning using npm audit.
-- Secret detection using Gitleaks.
+jobs:
+  application-tests:
+    name: Application Tests and Dependency Audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
-## Severity Policy
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-- Critical: Block the pipeline.
-- High: Block the pipeline.
-- Medium: Review and document.
-- Low: Track and resolve according to risk.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
 
-## Workflow Security
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
 
-- Use least-privilege GitHub token permissions.
-- Pin third-party actions to verified full commit SHAs.
-- Never expose production secrets to untrusted pull requests.
-- Do not execute untrusted code through pull_request_target.
+      - name: Run application tests
+        working-directory: app
+        run: npm test
 
-## Secret Management
+      - name: Run npm security audit
+        working-directory: app
+        run: npm audit --audit-level=high
 
-- Never commit API keys or passwords.
-- Rotate exposed credentials immediately.
-- Store production secrets in approved secret-management systems.
+  sast:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
-## Exception Handling
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-Security exceptions require documented justification,
-an owner, an expiry date, and approval.
+      - name: Run Semgrep
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/default
+
+  secret-scan:
+    name: Gitleaks Secret Detection
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
