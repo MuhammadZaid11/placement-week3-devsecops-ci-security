@@ -1,0 +1,14 @@
+
+{
+  "name": "placement-devsecops-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js application for DevSecOps CI/CD security testing",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
