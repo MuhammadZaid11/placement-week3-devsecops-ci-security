@@ -20,10 +20,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
@@ -37,7 +37,7 @@ jobs:
         working-directory: app
         run: npm test
 
-      - name: Run npm security audit
+      - name: Run dependency audit
         working-directory: app
         run: npm audit --audit-level=high
 
@@ -49,12 +49,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Run Semgrep
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: p/default
+      - name: Install Semgrep
+        run: pipx install semgrep
+
+      - name: Run Semgrep scan
+        run: semgrep scan --config p/default --error app/
 
   secret-scan:
     name: Gitleaks Secret Detection
@@ -64,11 +65,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
