@@ -3,24 +3,37 @@ name: DevSecOps Security Pipeline
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+
   pull_request:
-    branches: [main]
+    branches:
+      - main
+
   workflow_dispatch:
 
+# Default least-privilege permissions
 permissions:
   contents: read
 
 jobs:
+
+  # ==========================================
+  # JOB 1: APPLICATION TESTS & DEPENDENCY AUDIT
+  # ==========================================
   application-tests:
+
     name: Application Tests and Dependency Audit
+
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
 
     steps:
+
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -29,7 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Install dependencies
+      - name: Install Node.js dependencies
         working-directory: app
         run: npm ci
 
@@ -37,33 +50,94 @@ jobs:
         working-directory: app
         run: npm test
 
-      - name: Run dependency audit
+      - name: Run npm dependency security audit
         working-directory: app
         run: npm audit --audit-level=high
 
+      # ========================================
+      # COMPOSER DEPENDENCY AUDIT
+      # Runs only when both lockfiles exist
+      # ========================================
+
+      - name: Set up PHP and Composer
+        if: hashFiles('composer.json', 'composer.lock') != ''
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer
+
+      - name: Run Composer security audit
+        if: hashFiles('composer.json', 'composer.lock') != ''
+        run: |
+          composer validate --strict
+          composer audit --locked \
+            --ignore-severity=low \
+            --ignore-severity=medium
+
+      # ========================================
+      # PYTHON DEPENDENCY AUDIT
+      # Runs only when requirements.txt exists
+      # ========================================
+
+      - name: Set up Python
+        if: hashFiles('requirements.txt') != ''
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        if: hashFiles('requirements.txt') != ''
+        run: python -m pip install pip-audit
+
+      - name: Run Python dependency audit
+        if: hashFiles('requirements.txt') != ''
+        run: pip-audit -r requirements.txt
+
+
+  # ==========================================
+  # JOB 2: STATIC APPLICATION SECURITY TESTING
+  # ==========================================
+
   sast:
+
     name: Semgrep SAST
+
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Install Semgrep
         run: pipx install semgrep
 
-      - name: Run Semgrep scan
-        run: semgrep scan --config p/default --error app/
+      - name: Run Semgrep security scan
+        run: |
+          semgrep scan \
+            --config p/default \
+            --error \
+            app/
+
+
+  # ==========================================
+  # JOB 3: SECRET DETECTION
+  # ==========================================
 
   secret-scan:
+
     name: Gitleaks Secret Detection
+
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
