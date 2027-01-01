@@ -1,88 +1,12 @@
-# DevSecOps CI/CD Security Lab
+# CI/CD Security Policy
 
-A small Node.js HTTP service with a GitHub Actions pipeline that runs application tests and automated security checks.
+## Security Scanning
 
-## Project Structure
+The pipeline performs:
 
-```text
-.
-|-- .github/workflows/devsecops.yml  # CI/CD security pipeline
-|-- app/
-|   |-- package.json                 # Application scripts and Node.js requirement
-|   |-- package-lock.json            # Reproducible dependency lockfile
-|   |-- server.js                    # HTTP server
-|   `-- server.test.js               # Node.js test suite
-|-- docs/security-report.md          # Pipeline security report template
-`-- Readme                            # Project documentation
-```
-
-## Application
-
-The service listens on `127.0.0.1` and port `3000` by default. Set `PORT` to use a different port.
-
-| Endpoint | Response |
-|---|---|
-| `/` | Service status message |
-| `/health` | JSON health status |
-| Other paths | HTTP 404 JSON response |
-
-## Local Setup
-
-### Prerequisites
-
-- Node.js 24 or later
-- npm
-
-### Install and Run
-
-```bash
-cd app
-npm ci
-npm start
-```
-
-Open `http://127.0.0.1:3000/` or `http://127.0.0.1:3000/health`.
-
-### Run Tests
-
-```bash
-cd app
-npm test
-```
-
-### Run Security Checks Locally
-
-```bash
-cd app
-npm audit --audit-level=high
-cd ..
-semgrep scan --config p/default --error app/
-gitleaks detect --source . --verbose
-```
-
-Install Semgrep and Gitleaks separately before running them locally.
-
-## CI/CD Pipeline
-
-The workflow in [devsecops.yml](.github/workflows/devsecops.yml) runs on pushes and pull requests targeting `main`, and it can also be started manually.
-
-It contains three independent jobs:
-
-1. **Application Tests and Dependency Audit**
-   - Checks out the repository.
-   - Uses Node.js 24.
-   - Installs dependencies with `npm ci`.
-   - Runs `npm test`.
-   - Runs `npm audit --audit-level=high`.
-
-2. **Semgrep SAST**
-   - Installs Semgrep.
-   - Scans the `app/` directory with the `p/default` ruleset.
-   - Uses `--error` so findings fail the job.
-
-3. **Gitleaks Secret Detection**
-   - Checks out the full Git history.
-   - Uses the Gitleaks GitHub Action to scan for committed secrets.
+- Static Application Security Testing using Semgrep.
+- Dependency vulnerability scanning using npm audit.
+- Secret detection using Gitleaks.
 
 ## Security Severity Policy
 
