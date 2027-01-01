@@ -22,11 +22,31 @@ test("API health endpoint returns healthy status", async () => {
     await new Promise(resolve => server.listen(PORT, "127.0.0.1", resolve));
 
     try {
-        const response = await fetch(`http://127.0.0.1:${PORT}/health`);
+        const body = await new Promise((resolve, reject) => {
+            const request = http.get(
+                {
+                    hostname: "127.0.0.1",
+                    port: PORT,
+                    path: "/health"
+                },
+                response => {
+                    let data = "";
+                    response.setEncoding("utf8");
+                    response.on("data", chunk => data += chunk);
+                    response.on("end", () => {
+                        try {
+                            assert.equal(response.statusCode, 200);
+                            resolve(JSON.parse(data));
+                        } catch (error) {
+                            reject(error);
+                        }
+                    });
+                }
+            );
 
-        assert.equal(response.status, 200);
+            request.on("error", reject);
+        });
 
-        const body = await response.json();
         assert.equal(body.status, "healthy");
     } finally {
         await new Promise((resolve, reject) => {

@@ -1,35 +1,124 @@
+# DevSecOps CI/CD Security Lab
 
-# CI/CD Security Policy
+A small Node.js HTTP service with a GitHub Actions pipeline that runs application tests and automated security checks.
 
-## Security Scanning
+## Project Structure
 
-The pipeline performs:
+```text
+.
+|-- .github/workflows/devsecops.yml  # CI/CD security pipeline
+|-- app/
+|   |-- package.json                 # Application scripts and Node.js requirement
+|   |-- package-lock.json            # Reproducible dependency lockfile
+|   |-- server.js                    # HTTP server
+|   `-- server.test.js               # Node.js test suite
+|-- docs/security-report.md          # Pipeline security report template
+`-- Readme                            # Project documentation
+```
 
-- Static Application Security Testing using Semgrep.
-- Dependency vulnerability scanning using npm audit.
-- Secret detection using Gitleaks.
+## Application
 
-## Severity Policy
+The service listens on `127.0.0.1` and port `3000` by default. Set `PORT` to use a different port.
 
-- Critical: Block the pipeline.
-- High: Block the pipeline.
-- Medium: Review and document.
-- Low: Track and resolve according to risk.
+| Endpoint | Response |
+|---|---|
+| `/` | Service status message |
+| `/health` | JSON health status |
+| Other paths | HTTP 404 JSON response |
+
+## Local Setup
+
+### Prerequisites
+
+- Node.js 24 or later
+- npm
+
+### Install and Run
+
+```bash
+cd app
+npm ci
+npm start
+```
+
+Open `http://127.0.0.1:3000/` or `http://127.0.0.1:3000/health`.
+
+### Run Tests
+
+```bash
+cd app
+npm test
+```
+
+### Run Security Checks Locally
+
+```bash
+cd app
+npm audit --audit-level=high
+cd ..
+semgrep scan --config p/default --error app/
+gitleaks detect --source . --verbose
+```
+
+Install Semgrep and Gitleaks separately before running them locally.
+
+## CI/CD Pipeline
+
+The workflow in [devsecops.yml](.github/workflows/devsecops.yml) runs on pushes and pull requests targeting `main`, and it can also be started manually.
+
+It contains three independent jobs:
+
+1. **Application Tests and Dependency Audit**
+   - Checks out the repository.
+   - Uses Node.js 24.
+   - Installs dependencies with `npm ci`.
+   - Runs `npm test`.
+   - Runs `npm audit --audit-level=high`.
+
+2. **Semgrep SAST**
+   - Installs Semgrep.
+   - Scans the `app/` directory with the `p/default` ruleset.
+   - Uses `--error` so findings fail the job.
+
+3. **Gitleaks Secret Detection**
+   - Checks out the full Git history.
+   - Uses the Gitleaks GitHub Action to scan for committed secrets.
+
+## Security Severity Policy
+
+| Severity | Required action |
+|---|---|
+| Critical | Block the pipeline and remediate immediately. |
+| High | Block the pipeline and remediate before release. |
+| Medium | Review, document the decision, assign an owner, and create a remediation plan. |
+| Low | Track and resolve according to risk and available capacity. |
+
+Dependency audit failures are configured at the high severity level. Semgrep and Gitleaks findings fail their respective jobs according to the workflow configuration.
 
 ## Workflow Security
 
-- Use least-privilege GitHub token permissions.
-- Pin third-party actions to verified full commit SHAs.
+- Grant the workflow and jobs only `contents: read` permission.
+- Pin third-party actions to verified versions or immutable commit SHAs.
 - Never expose production secrets to untrusted pull requests.
-- Do not execute untrusted code through pull_request_target.
+- Do not use `pull_request_target` to execute untrusted pull-request code.
+- Prefer short-lived credentials and the principle of least privilege.
 
 ## Secret Management
 
-- Never commit API keys or passwords.
-- Rotate exposed credentials immediately.
-- Store production secrets in approved secret-management systems.
+- Never commit API keys, passwords, private keys, or tokens.
+- Remove and rotate any credential that is exposed.
+- Store production secrets in GitHub Actions secrets or an approved secret-management system.
+- Restrict secret access to trusted jobs and environments.
 
-## Exception Handling
+## Security Exceptions
 
-Security exceptions require documented justification,
-an owner, an expiry date, and approval.
+A security exception must include:
+
+- A clear technical justification.
+- The affected finding or dependency.
+- A named owner.
+- A risk assessment.
+- An expiry date.
+- Required approval.
+
+Exceptions should be documented and reviewed again before they expire.
